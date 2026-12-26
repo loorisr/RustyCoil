@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # A branch of this repository is already covered by its own push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: WASM build check
+        run: cargo check -p coil_wasm --target wasm32-unknown-unknown
+
+      - name: Tests
+        run: cargo test --release --workspace
+
+      - name: Circuit editor tests
+        run: node --test tests/circuits.test.mjs

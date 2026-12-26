@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RustyCoil</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232a6fdb'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='10' cy='9' r='3'/%3E%3Ccircle cx='22' cy='14' r='3'/%3E%3Ccircle cx='10' cy='19' r='3'/%3E%3Ccircle cx='22' cy='24' r='3'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>RustyCoil</h1>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="coil" aria-controls="tab-coil" class="active">Coil</button>
+    <button role="tab" data-tab="point" aria-controls="tab-point">Point</button>
+    <button role="tab" data-tab="sweep" aria-controls="tab-sweep">Sweep</button>
+    <button role="tab" data-tab="tubes" aria-controls="tab-tubes">Tubes</button>
+  </nav>
+  <div id="engine" class="engine">Loading engine…</div>
+</header>
+
+<main>
+  <!-- ===================== COIL ===================== -->
+  <section id="tab-coil" role="tabpanel" class="tab active">
+    <div class="layout-coil">
+      <div class="panel form">
+        <h2>Geometry</h2>
+        <div class="actions">
+          <label class="file-btn">Import<input type="file" id="coil-file" accept=".json,application/json"></label>
+          <button type="button" id="btn-coil-export">Export</button>
+          <button type="button" id="btn-coil-reset">Default coil</button>
+        </div>
+        <div id="geo-fields"></div>
+        <div id="geo-errors" class="msgs"></div>
+        <dl class="kv" id="geo-info"></dl>
+      </div>
+
+      <div class="panel">
+        <h2>Circuits</h2>
+        <div class="form">
+          <div class="grid3 regular">
+            <label>Number of circuits<input id="reg-n" type="number" min="1" step="1"></label>
+            <label>Fluid enters
+              <select id="reg-dir">
+                <option value="counter">at the air outlet (counterflow)</option>
+                <option value="parallel">at the air inlet (parallel flow)</option>
+              </select>
+            </label>
+            <button type="button" id="btn-regular">Build regular circuits</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="seg-btn" role="group" aria-label="Edit mode">
+            <button type="button" data-edit="link" class="active">Link</button>
+            <button type="button" data-edit="cut">Cut</button>
+            <button type="button" data-edit="blank">Blank tube</button>
+          </div>
+          <button type="button" id="btn-mirror" title="Reverses the order of the rows: the fluid inlet moves to the other side of the coil.">Mirror rows</button>
+          <button type="button" id="btn-reverse" title="The fluid runs through every circuit in the other direction.">Reverse fluid</button>
+        </div>
+        <p class="hint" id="edit-hint"></p>
+        <div class="legend-line">
+          <span><i class="ring in"></i>circuit inlet</span>
+          <span><i class="ring out"></i>circuit outlet</span>
+          <span><i class="ring blank"></i>blank tube</span>
+        </div>
+        <div id="coil-edit-svg" class="svg-scroll"></div>
+      </div>
+
+      <div class="panel form">
+        <h2>Circuit list</h2>
+        <p class="hint">One circuit per line, tubes in the flow order of the fluid (inlet → outlet). All circuits run in parallel between the two headers. Tubes left out are blank tubes.</p>
+        <textarea id="circuit-text" rows="14" spellcheck="false" aria-label="Circuit list"></textarea>
+        <div class="actions">
+          <button type="button" id="btn-circ-apply">Apply list</button>
+        </div>
+        <div id="circ-summary" class="msgs"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== POINT ===================== -->
+  <section id="tab-point" role="tabpanel" class="tab">
+    <div class="layout-2">
+      <form id="point-form" class="panel form" autocomplete="off">
+        <h2>Operating point</h2>
+        <label>Imposed on the fluid side
+          <select name="mode">
+            <option value="flow">Fluid flow</option>
+            <option value="fluid_out">Fluid outlet temperature (flow solved)</option>
+            <option value="capacity">Capacity (flow solved)</option>
+            <option value="air_out">Air outlet temperature (flow solved)</option>
+          </select>
+        </label>
+
+        <h3>Air</h3>
+        <div class="grid3">
+          <label>Flow <span class="u">m³/h</span><input name="air_flow_m3h" type="number" step="any" min="0" value="5000" required></label>
+          <label>Flow given at
+            <select name="air_flow_basis">
+              <option value="inlet">the inlet</option>
+              <option value="standard">1.2 kg/m³</option>
+            </select>
+          </label>
+          <label>Temperature <span class="u">°C</span><input name="air_t_c" type="number" step="any" min="-40" max="80" value="27" required></label>
+          <label>Rel. humidity <span class="u">%</span><input name="air_rh_pct" type="number" step="any" min="0" max="100" value="47" required></label>
+          <label>Atm. pressure <span class="u">hPa</span><input name="air_p_hpa" type="number" step="any" min="500" max="1200" value="1013.25" required></label>
+        </div>
+
+        <h3>Fluid</h3>
+        <div class="grid3">
+          <label>Fluid
+            <select name="fluid">
+              <option value="water">Water</option>
+              <option value="meg">MEG (ethylene glycol)</option>
+              <option value="mpg">MPG (propylene glycol)</option>
+            </select>
+          </label>
+          <label data-glycol>Concentration <span class="u">%</span><input name="glycol_pct" type="number" step="any" min="0" max="100" value="30" required></label>
+          <label data-glycol>Percentage
+            <select name="glycol_basis">
+              <option value="mass">by mass</option>
+              <option value="volume">by volume</option>
+            </select>
+          </label>
+          <label>Inlet temperature <span class="u">°C</span><input name="fluid_t_in_c" type="number" step="any" value="7" required></label>
+          <label data-mode="flow" title="Volume flow at the fluid inlet temperature.">Flow <span class="u">m³/h</span><input name="fluid_flow_m3h" type="number" step="any" min="0" value="5" required></label>
+          <label data-mode="fluid_out">Outlet temperature <span class="u">°C</span><input name="fluid_t_out_c" type="number" step="any" value="12" required></label>
+          <label data-mode="capacity">Capacity <span class="u">kW</span><input name="capacity_kw" type="number" step="any" min="0" value="25" required></label>
+          <label data-mode="air_out">Air outlet T <span class="u">°C</span><input name="air_t_out_c" type="number" step="any" value="14" required></label>
+        </div>
+
+        <h3>Calculation</h3>
+        <div class="grid3">
+          <label title="Each tube is cut into this number of equal lengths, solved one after the other.">Segments / tube<input name="n_segments" type="number" min="1" max="100" step="1" value="10" required></label>
+          <label title="Fouling resistance on the inside area of the tubes.">Fouling <span class="u">m²·K/kW</span><input name="fouling_m2kkw" type="number" step="any" min="0" max="10" value="0" required></label>
+        </div>
+        <details>
+          <summary>Correction factors</summary>
+          <div class="grid2">
+            <label title="Multiplies the air heat transfer coefficient.">Air heat transfer ×<input name="h_air_factor" type="number" step="any" min="0.05" max="20" value="1" required></label>
+            <label title="Multiplies the air friction factor.">Air friction ×<input name="dp_air_factor" type="number" step="any" min="0.05" max="20" value="1" required></label>
+            <label title="Multiplies the inside heat transfer coefficient.">Fluid heat transfer ×<input name="h_fluid_factor" type="number" step="any" min="0.05" max="20" value="1" required></label>
+            <label title="Multiplies the fluid pressure drop.">Fluid pressure drop ×<input name="dp_fluid_factor" type="number" step="any" min="0.05" max="20" value="1" required></label>
+          </div>
+          <p class="hint">To fit the correlations to test or manufacturer data.</p>
+        </details>
+        <p class="hint" id="coil-hint"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="btn-calc">Compute</button>
+          <button type="button" id="btn-json" disabled>Export JSON</button>
+        </div>
+      </form>
+
+      <div class="panel" id="point-result">
+        <div class="empty">Fill in the point then click <b>Compute</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== SWEEP ===================== -->
+  <section id="tab-sweep" role="tabpanel" class="tab">
+    <div class="layout-2">
+      <div class="panel form">
+        <h2>Sweep a variable</h2>
+        <label>Variable <select id="sw-var"></select></label>
+        <div class="grid3">
+          <label>From <span class="u" id="sw-unit"></span><input id="sw-from" type="number" step="any"></label>
+          <label>To<input id="sw-to" type="number" step="any"></label>
+          <label>Step<input id="sw-step" type="number" step="any" min="0"></label>
+        </div>
+        <p class="hint" id="sw-npts"></p>
+        <p class="hint">All other inputs are those of the Coil and Point tabs.</p>
+        <p class="hint" id="sw-base"></p>
+        <div class="actions">
+          <button type="button" class="primary" id="btn-sweep-run" disabled>Run</button>
+          <button type="button" id="btn-sweep-stop" disabled>Cancel</button>
+          <button type="button" id="btn-sweep-csv" disabled>Export CSV</button>
+        </div>
+        <div class="progress" id="sweep-progress" hidden><div class="bar"></div><span class="txt"></span></div>
+      </div>
+
+      <div class="panel">
+        <h2>Displayed quantities</h2>
+        <div id="sw-outputs" class="checks"></div>
+      </div>
+    </div>
+
+    <p class="hint warn-hint" id="sw-stale" hidden>The coil or the point changed since this sweep: run it again.</p>
+    <div id="sw-charts" class="out-charts"></div>
+
+    <div class="panel" id="sw-results" hidden>
+      <h3>Results</h3>
+      <div class="table-wrap"><table id="sweep-table" class="data"></table></div>
+      <p class="hint" id="sw-open-hint">Click a row to open it in the Point tab.</p>
+    </div>
+  </section>
+
+  <!-- ===================== TUBES ===================== -->
+  <section id="tab-tubes" role="tabpanel" class="tab">
+    <div id="tubes-empty" class="panel empty">Compute a point first (Point tab) to see the tubes.</div>
+    <div id="tubes-content" hidden>
+      <p class="hint warn-hint" id="tubes-stale" hidden>The coil or the point changed since this result: compute it again in the Point tab.</p>
+      <div class="layout-tubes">
+        <div class="panel">
+          <div class="chart-head">
+            <h3>Coil map</h3>
+            <div class="inline"><label>Color <select id="heat-var"></select></label></div>
+          </div>
+          <div id="heat-legend" class="heat-legend"></div>
+          <div id="heat-svg" class="svg-scroll"></div>
+          <p class="hint">Click a tube to follow its circuit.</p>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="chart-head">
+              <h3>Temperatures along a circuit</h3>
+              <div class="inline"><label>Circuit <select id="prof-circuit"></select></label></div>
+            </div>
+            <div id="chart-profile"></div>
+            <p class="hint">One point per segment, in the flow order of the fluid. Dotted lines: bends.</p>
+          </div>
+          <div class="panel">
+            <div class="chart-head">
+              <h3>Segment map</h3>
+              <div class="inline">
+                <label>Row <select id="seg-row"></select></label>
+                <label>Color <select id="seg-var"></select></label>
+              </div>
+            </div>
+            <div id="seg-legend" class="heat-legend"></div>
+            <div id="seg-svg"></div>
+            <p class="hint">Tubes from top to bottom, segments from the header side to the opposite side. All rows share one color scale; a single row has its own.</p>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="chart-head">
+          <h3>Tube by tube</h3>
+          <div class="actions">
+            <button type="button" id="btn-tubes-csv">Export tubes (CSV)</button>
+            <button type="button" id="btn-seg-csv">Export segments (CSV)</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="tubes-table" class="data"></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Finned coils fed with water, MEG or MPG, solved segment by segment. Local computation, in the browser.</footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

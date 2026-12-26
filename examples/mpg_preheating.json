@@ -1,0 +1,42 @@
+{
+  "coil": {
+    "tube_od_mm": 9.52,
+    "tube_wall_mm": 0.35,
+    "tube_k": 340.0,
+    "roughness_um": 1.5,
+    "pt_mm": 25.4,
+    "pl_mm": 22,
+    "length_mm": 1200,
+    "n_rows": 2,
+    "n_tubes_row": 24,
+    "fin_type": "plain",
+    "fin_pitch_mm": 2.5,
+    "fin_thick_mm": 0.12,
+    "fin_k": 220.0,
+    "circuits": [
+      [25, 26, 2, 1],
+      [27, 28, 4, 3],
+      [29, 30, 6, 5],
+      [31, 32, 8, 7],
+      [33, 34, 10, 9],
+      [35, 36, 12, 11],
+      [37, 38, 14, 13],
+      [39, 40, 16, 15],
+      [41, 42, 18, 17],
+      [43, 44, 20, 19],
+      [45, 46, 22, 21],
+      [47, 48, 24, 23]
+    ]
+  },
+  "mode": "flow",
+  "air_flow_m3h": 4000,
+  "air_flow_basis": "inlet",
+  "air_t_c": -7,
+  "air_rh_pct": 85,
+  "fluid": "mpg",
+  "glycol_pct": 35,
+  "glycol_basis": "volume",
+  "fluid_t_in_c": 50,
+  "fluid_flow_m3h": 3,
+  "n_segments": 10
+}

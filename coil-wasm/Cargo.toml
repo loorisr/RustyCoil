@@ -1,0 +1,13 @@
+[package]
+name = "coil_wasm"
+version = "0.1.0"
+edition = "2021"
+description = "WebAssembly binding of the RustyCoil engine for the web interface"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustycoil = { path = ".." }
+# Must match exactly the installed wasm-bindgen CLI version.
+wasm-bindgen = "=0.2.130"
