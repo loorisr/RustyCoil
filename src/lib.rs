@@ -12,6 +12,7 @@
 //! * [`segment`]: heat and mass balance of one segment;
 //! * [`solver`]: whole coil at a given fluid flow;
 //! * [`rating`]: operating point (flow imposed or searched) and outputs;
+//! * [`sizing`]: coils reaching a capacity within given limits;
 //! * [`api`]: JSON interface used by the command line and the web page.
 
 // `!(x > 0.0)` is used on purpose in input validation: it also rejects NaN.
@@ -24,6 +25,7 @@ pub mod fluid;
 pub mod geom;
 pub mod rating;
 pub mod segment;
+pub mod sizing;
 pub mod solver;
 pub mod tube;
 

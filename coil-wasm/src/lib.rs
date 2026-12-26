@@ -34,3 +34,10 @@ pub fn regular_circuits(request_json: &str) -> Result<String, JsValue> {
 pub fn simulate(request_json: &str) -> Result<String, JsValue> {
     api::simulate(request_json).map_err(js_err)
 }
+
+/// Searches the coils that reach a capacity within given limits (JSON
+/// request → JSON result).
+#[wasm_bindgen]
+pub fn size(request_json: &str) -> Result<String, JsValue> {
+    api::size(request_json).map_err(js_err)
+}

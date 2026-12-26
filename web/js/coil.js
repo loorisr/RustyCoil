@@ -2,7 +2,7 @@
 import { state, callNow, on, setCoil, toast } from './state.js';
 import { drawCoil } from './coilsvg.js';
 import * as circ from './circuits.js';
-import { fmt, h, download, readFile, store } from './util.js';
+import { fmt, h, download, store } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -77,20 +77,6 @@ export function initCoil() {
     box.append(h('h3', {}, title), grid);
   }
 
-  $('coil-file').addEventListener('change', async (ev) => {
-    const file = ev.target.files[0];
-    ev.target.value = '';
-    if (!file) return;
-    try {
-      const data = JSON.parse(await readFile(file));
-      // A coil file, or a whole case of the command line.
-      const coil = { ...JSON.parse(await callNow('default_coil')), ...(data.coil ?? data) };
-      const v = JSON.parse(await callNow('validate', JSON.stringify(coil)));
-      if (!v.ok) throw new Error(v.errors.join('; '));
-      setCoil(coil);
-      toast(`${file.name} imported`);
-    } catch (e) { toast(`Import failed: ${e.message}`, 6000); }
-  });
   $('btn-coil-export').addEventListener('click', () => {
     if (state.coil) download('coil.json', `${JSON.stringify(state.coil, null, 1)}\n`, 'application/json');
   });

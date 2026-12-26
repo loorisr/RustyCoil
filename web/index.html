@@ -18,6 +18,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="coil" aria-controls="tab-coil" class="active">Coil</button>
     <button role="tab" data-tab="point" aria-controls="tab-point">Point</button>
+    <button role="tab" data-tab="sizing" aria-controls="tab-sizing">Sizing</button>
     <button role="tab" data-tab="sweep" aria-controls="tab-sweep">Sweep</button>
     <button role="tab" data-tab="tubes" aria-controls="tab-tubes">Tubes</button>
   </nav>
@@ -153,12 +154,92 @@
         <p class="hint" id="coil-hint"></p>
         <div class="actions">
           <button type="submit" class="primary" id="btn-calc">Compute</button>
+          <label class="file-btn" title="A case of the command line, a result exported here, or a coil.">Import<input type="file" id="point-file" accept=".json,application/json"></label>
           <button type="button" id="btn-json" disabled>Export JSON</button>
         </div>
       </form>
 
       <div class="panel" id="point-result">
         <div class="empty">Fill in the point then click <b>Compute</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== SIZING ===================== -->
+  <section id="tab-sizing" role="tabpanel" class="tab">
+    <div class="layout-2">
+      <form id="sizing-form" class="panel form" autocomplete="off">
+        <h2>Sizing</h2>
+        <p class="hint lead">Searches the lightest coils that reach a capacity within the limits below.</p>
+        <div class="grid3">
+          <label title="Total capacity: sensible and latent.">Capacity <span class="u">kW</span><input name="capacity_kw" type="number" step="any" min="0" value="25" required></label>
+          <label>Fluid given by
+            <select name="mode">
+              <option value="fluid_out">outlet T</option>
+              <option value="flow">flow</option>
+            </select>
+          </label>
+          <label data-size-mode="fluid_out" title="The flow is the one that gives the capacity between the two temperatures.">Fluid outlet <span class="u">°C</span><input name="fluid_t_out_c" type="number" step="any" value="12" required></label>
+          <label data-size-mode="flow">Fluid flow <span class="u">m³/h</span><input name="fluid_flow_m3h" type="number" step="any" min="0" value="5" required></label>
+        </div>
+
+        <h3>Limits</h3>
+        <div class="grid3">
+          <label>Air Δp max <span class="u">Pa</span><input name="air_dp_max_pa" type="number" step="any" min="0" value="120"></label>
+          <label title="Condensate carry-over is possible above about 2.5 m/s.">Face velocity max <span class="u">m/s</span><input name="face_v_max_ms" type="number" step="any" min="0" value="2.5"></label>
+          <label>Fluid Δp max <span class="u">kPa</span><input name="fluid_dp_max_kpa" type="number" step="any" min="0" value="30"></label>
+          <label>Fluid velocity min <span class="u">m/s</span><input name="fluid_v_min_ms" type="number" step="any" min="0" value="0.5"></label>
+          <label title="Copper tubes may erode above about 2 m/s.">Fluid velocity max <span class="u">m/s</span><input name="fluid_v_max_ms" type="number" step="any" min="0" value="2"></label>
+        </div>
+        <p class="hint">Leave a limit empty not to apply it.</p>
+
+        <h3>Coils to try</h3>
+        <div class="ranges">
+          <span></span><span>from</span><span>to</span><span>step</span>
+          <span>Rows</span>
+          <input name="rows_from" type="number" step="1" min="1" value="2" required aria-label="Rows, from">
+          <input name="rows_to" type="number" step="1" min="1" value="6" required aria-label="Rows, to">
+          <input name="rows_step" type="number" step="1" min="1" value="1" required aria-label="Rows, step">
+          <span>Tubes per row</span>
+          <input name="tubes_from" type="number" step="1" min="1" value="20" required aria-label="Tubes per row, from">
+          <input name="tubes_to" type="number" step="1" min="1" value="20" required aria-label="Tubes per row, to">
+          <input name="tubes_step" type="number" step="1" min="1" value="2" required aria-label="Tubes per row, step">
+          <span>Fin pitch <span class="u">mm</span></span>
+          <input name="pitch_from" type="number" step="any" min="0" value="2.1" required aria-label="Fin pitch, from">
+          <input name="pitch_to" type="number" step="any" min="0" value="2.1" required aria-label="Fin pitch, to">
+          <input name="pitch_step" type="number" step="any" min="0" value="0.3" required aria-label="Fin pitch, step">
+          <span>Finned length <span class="u">mm</span></span>
+          <input name="length_from" type="number" step="any" min="0" value="500" required aria-label="Finned length, from">
+          <input name="length_to" type="number" step="any" min="0" value="3000" required aria-label="Finned length, to">
+          <input name="length_step" type="number" step="any" min="0" value="50" required aria-label="Finned length, step">
+        </div>
+        <label>Fluid enters
+          <select name="direction">
+            <option value="counter">at the air outlet (counterflow)</option>
+            <option value="parallel">at the air inlet (parallel flow)</option>
+          </select>
+        </label>
+        <div class="seg">
+          <label><input type="checkbox" name="equal_circuits" checked> Circuits of equal length only</label>
+          <label><input type="checkbox" name="same_side" checked> Both headers on the same side</label>
+        </div>
+        <p class="hint" id="size-base"></p>
+        <p class="hint" id="size-count"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="btn-size" disabled>Search</button>
+          <button type="button" id="btn-size-stop" disabled>Cancel</button>
+          <button type="button" id="btn-size-csv" disabled>Export CSV</button>
+        </div>
+        <div class="progress" id="size-progress" hidden><div class="bar"></div><span class="txt"></span></div>
+      </form>
+
+      <div>
+        <p class="hint warn-hint" id="size-stale" hidden>The coil, the point or the request changed since this search: run it again.</p>
+        <div class="panel" id="size-result"><div class="empty">Set the capacity and the limits, then click <b>Search</b>.</div></div>
+        <div class="panel out-card" id="size-chart-panel" hidden>
+          <h3>Mass (kg) against air pressure drop (Pa)</h3>
+          <div id="size-chart"></div>
+        </div>
       </div>
     </div>
   </section>

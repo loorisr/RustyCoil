@@ -3,15 +3,19 @@ import { state, callNow, setCoil, showTab, toast } from './state.js';
 import { store } from './util.js';
 import { initCoil } from './coil.js';
 import { initPoint, compute } from './point.js';
+import { initSizing } from './sizing.js';
 import { initSweep } from './sweep.js';
 import { initTubes } from './tubes.js';
+import { initImport } from './files.js';
 
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
 initCoil();
 initPoint();
+initSizing();
 initSweep();
 initTubes();
+initImport();
 
 const engine = document.getElementById('engine');
 (async () => {

@@ -383,44 +383,80 @@ fn search(
     Err("the search of the fluid flow did not converge".into())
 }
 
+/// Operating conditions of a request, whatever the coil and the fluid flow.
+pub(crate) struct Conditions {
+    pub fluid: Fluid,
+    pub inlet: AirInlet,
+    pub tf_in: f64,
+    n_seg: usize,
+    factors: Factors,
+}
+
+impl Conditions {
+    pub fn new(r: &Request) -> Result<Self, String> {
+        check(r)?;
+        let fluid = Fluid::new(r.fluid, r.glycol_pct, r.glycol_basis)?;
+        let tf_in = r.fluid_t_in_c;
+        if !(tf_in > fluid.t_freeze && tf_in <= fluid.t_max) {
+            return Err(format!(
+                "fluid inlet temperature must be between the freezing point ({:.1} °C) and {:.0} °C for {}",
+                fluid.t_freeze,
+                fluid.t_max,
+                fluid.label()
+            ));
+        }
+        let air = Air::new(r.air_p_hpa * 100.0);
+        let w = air.w_of_rh(r.air_t_c, r.air_rh_pct / 100.0);
+        let m_da = r.air_flow_m3h / 3600.0
+            * match r.air_flow_basis {
+                AirFlowBasis::Inlet => 1.0 / air.v_da(r.air_t_c, w),
+                AirFlowBasis::Standard => 1.2 / (1.0 + w),
+            };
+        Ok(Conditions {
+            fluid,
+            inlet: AirInlet { air, t: r.air_t_c, w, m_da },
+            tf_in,
+            n_seg: r.n_segments,
+            factors: Factors {
+                h_air: r.h_air_factor,
+                f_air: r.dp_air_factor,
+                h_fluid: r.h_fluid_factor,
+                dp_fluid: r.dp_fluid_factor,
+                fouling: r.fouling_m2kkw * 1e-3,
+            },
+        })
+    }
+
+    pub fn problem<'a>(&'a self, geo: &'a Geometry) -> Problem<'a> {
+        Problem {
+            geo,
+            fluid: &self.fluid,
+            inlet: self.inlet,
+            tf_in: self.tf_in,
+            n_seg: self.n_seg,
+            factors: self.factors,
+        }
+    }
+}
+
+/// Checks that a fluid outlet temperature lies between the two inlets.
+pub(crate) fn check_fluid_out(t: f64, tf_in: f64, ta_in: f64) -> Result<(), String> {
+    let ok = if tf_in < ta_in { t > tf_in && t < ta_in } else { t < tf_in && t > ta_in };
+    if ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "fluid outlet temperature must be between the fluid inlet ({tf_in} °C) and the air inlet ({ta_in} °C)"
+        ))
+    }
+}
+
 /// Computes an operating point.
 pub fn run(r: &Request) -> Result<Output, String> {
     let geo = Geometry::new(&r.coil).map_err(|e| format!("invalid coil: {}", e.join("; ")))?;
-    check(r)?;
-    let fluid = Fluid::new(r.fluid, r.glycol_pct, r.glycol_basis)?;
-    let tf_in = r.fluid_t_in_c;
-    if !(tf_in > fluid.t_freeze && tf_in <= fluid.t_max) {
-        return Err(format!(
-            "fluid inlet temperature must be between the freezing point ({:.1} °C) and {:.0} °C for {}",
-            fluid.t_freeze,
-            fluid.t_max,
-            fluid.label()
-        ));
-    }
-
-    let air = Air::new(r.air_p_hpa * 100.0);
-    let t_in = r.air_t_c;
-    let w_in = air.w_of_rh(t_in, r.air_rh_pct / 100.0);
-    let v_da = air.v_da(t_in, w_in);
-    let m_da = r.air_flow_m3h / 3600.0
-        * match r.air_flow_basis {
-            AirFlowBasis::Inlet => 1.0 / v_da,
-            AirFlowBasis::Standard => 1.2 / (1.0 + w_in),
-        };
-    let p = Problem {
-        geo: &geo,
-        fluid: &fluid,
-        inlet: AirInlet { air, t: t_in, w: w_in, m_da },
-        tf_in,
-        n_seg: r.n_segments,
-        factors: Factors {
-            h_air: r.h_air_factor,
-            f_air: r.dp_air_factor,
-            h_fluid: r.h_fluid_factor,
-            dp_fluid: r.dp_fluid_factor,
-            fouling: r.fouling_m2kkw * 1e-3,
-        },
-    };
+    let conditions = Conditions::new(r)?;
+    let p = conditions.problem(&geo);
+    let (fluid, tf_in, t_in) = (&conditions.fluid, conditions.tf_in, r.air_t_c);
 
     let rho_in = fluid.props(tf_in).rho;
     // Mass flow for 1 m/s in every circuit.
@@ -449,12 +485,7 @@ pub fn run(r: &Request) -> Result<Output, String> {
         }
         Mode::FluidOut => {
             let t = r.fluid_t_out_c;
-            let ok = if cooling { t > tf_in && t < t_in } else { t < tf_in && t > t_in };
-            if !ok {
-                return Err(format!(
-                    "fluid outlet temperature must be between the fluid inlet ({tf_in} °C) and the air inlet ({t_in} °C)"
-                ));
-            }
+            check_fluid_out(t, tf_in, t_in)?;
             search(&p, m_of_v, t, 1e-4, fluid_out, |a, b| {
                 format!("fluid outlet temperature {t} °C not reached: it goes from {a:.2} to {b:.2} °C for flows {limits}")
             })?
@@ -494,7 +525,7 @@ fn latent(cells: &[crate::segment::SegmentOut], sign: f64) -> f64 {
     cells.iter().map(|c| sign * (c.q - c.q_sens)).sum::<f64>() + 0.0
 }
 
-fn output(r: &Request, p: &Problem, s: &Solution) -> Output {
+pub(crate) fn output(r: &Request, p: &Problem, s: &Solution) -> Output {
     let (g, air, inlet) = (p.geo, &p.inlet.air, &p.inlet);
     let ns = p.n_seg;
     let circuits = &g.coil.circuits;

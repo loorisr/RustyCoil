@@ -49,6 +49,18 @@ export function fillPoint(o, quiet = false) {
   if (!quiet) f.dispatchEvent(new Event('change'));
 }
 
+/** Fields of the form: name → allowed values, or null for a number. */
+export function pointFields() {
+  return Object.fromEntries([...form().elements].filter((e) => e.name)
+    .map((e) => [e.name, e.tagName === 'SELECT' ? [...e.options].map((o) => o.value) : null]));
+}
+
+/** Fills the form from a case: a field left out takes its default value. */
+export function resetPoint(o) {
+  form().reset();
+  fillPoint(o);
+}
+
 /** Request of the current form and coil. */
 export function readRequest() {
   const r = { coil: state.coil, detail: true };

@@ -1,14 +1,16 @@
-//! Command line: rates the operating point of a JSON file.
+//! Command line: rates the operating point of a JSON file, or sizes a coil.
 
 use rustycoil::rating::{self, Output, Request};
+use rustycoil::sizing::{self, SizeOutput, SizeRequest};
 use std::io::Read;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: rustycoil <case.json | -> [--json]
-       rustycoil --template       prints a complete case with the default values
+const USAGE: &str = "usage: rustycoil <case.json | -> [--json]          rates an operating point
+       rustycoil --size <sizing.json | -> [--json]  searches the coils for a capacity
+       rustycoil [--size] --template                prints the default input
 
-The case has the fields of the template; those left out keep their default.
---json prints the full result (rows, circuits, tubes, segments).";
+The input has the fields of the template; those left out keep their default.
+--json prints the full result.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,7 +24,7 @@ fn main() -> ExitCode {
 }
 
 fn real_main(args: &[String]) -> Result<(), String> {
-    let mut json = false;
+    let (mut json, mut size, mut template) = (false, false, false);
     let mut file = None;
     for a in args {
         match a.as_str() {
@@ -30,15 +32,20 @@ fn real_main(args: &[String]) -> Result<(), String> {
                 println!("{USAGE}");
                 return Ok(());
             }
-            "--template" => {
-                println!("{}", serde_json::to_string_pretty(&Request::default()).map_err(|e| e.to_string())?);
-                return Ok(());
-            }
+            "--template" => template = true,
+            "--size" => size = true,
             "--json" => json = true,
             s if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
             s if file.is_none() => file = Some(s.to_string()),
             _ => return Err(USAGE.into()),
         }
+    }
+    fn pretty(v: &impl serde::Serialize) -> Result<String, String> {
+        serde_json::to_string_pretty(v).map_err(|e| e.to_string())
+    }
+    if template {
+        println!("{}", if size { pretty(&SizeRequest::default())? } else { pretty(&Request::default())? });
+        return Ok(());
     }
     let file = file.ok_or(USAGE)?;
     let text = if file == "-" {
@@ -48,14 +55,43 @@ fn real_main(args: &[String]) -> Result<(), String> {
     } else {
         std::fs::read_to_string(&file).map_err(|e| format!("{file}: {e}"))?
     };
+    if size {
+        let r: SizeRequest = serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))?;
+        let o = sizing::size(&r)?;
+        if json {
+            println!("{}", pretty(&o)?);
+        } else {
+            print_designs(&o);
+        }
+        return Ok(());
+    }
     let r: Request = serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))?;
     let o = rating::run(&r)?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&o).map_err(|e| e.to_string())?);
+        println!("{}", pretty(&o)?);
     } else {
         print_summary(&r, &o);
     }
     Ok(())
+}
+
+fn print_designs(o: &SizeOutput) {
+    println!("Fluid flow {:.3} m3/h, {} solution(s), from the lightest\n", o.fluid_flow_m3h, o.designs.len());
+    println!("  rows tubes  fins length circuits     Q  dp air dp fluid  fluid   face  copper   fins");
+    println!("         /row    mm     mm x tubes     kW      Pa      kPa    m/s    m/s      kg     kg");
+    for d in &o.designs {
+        println!(
+            "  {:>4} {:>5} {:5.2} {:6.0} {:>8} {:6.2} {:7.1} {:8.2} {:6.2} {:6.2} {:7.1} {:6.1}",
+            d.n_rows, d.n_tubes_row, d.fin_pitch_mm, d.length_mm, format!("{}x{}", d.n_circuits, d.tubes_circuit),
+            d.q_w / 1e3, d.air_dp_pa, d.fluid_dp_kpa, d.fluid_v_ms, d.face_velocity_ms, d.mass_copper_kg, d.mass_fins_kg
+        );
+    }
+    if !o.rejected.is_empty() {
+        println!("\nNo solution:");
+    }
+    for x in &o.rejected {
+        println!("  {:>4} {:>5} {:5.2}  {}", x.n_rows, x.n_tubes_row, x.fin_pitch_mm, x.reason);
+    }
 }
 
 fn print_summary(r: &Request, o: &Output) {

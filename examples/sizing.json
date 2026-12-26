@@ -1,0 +1,42 @@
+{
+  "case": {
+    "coil": {
+      "tube_od_mm": 12.7,
+      "tube_wall_mm": 0.41,
+      "tube_k": 340.0,
+      "roughness_um": 1.5,
+      "pt_mm": 31.75,
+      "pl_mm": 27.5,
+      "fin_type": "wavy",
+      "fin_pitch_mm": 2.1,
+      "fin_thick_mm": 0.12,
+      "fin_k": 220.0,
+      "wave_height_mm": 1.18,
+      "wave_length_mm": 4.76
+    },
+    "mode": "fluid_out",
+    "air_flow_m3h": 5000.0,
+    "air_flow_basis": "inlet",
+    "air_t_c": 27.0,
+    "air_rh_pct": 47.0,
+    "fluid": "water",
+    "fluid_t_in_c": 7.0,
+    "n_segments": 10,
+    "fluid_t_out_c": 12.0,
+    "capacity_kw": 30.0
+  },
+  "air_dp_max_pa": 120.0,
+  "fluid_dp_max_kpa": 30.0,
+  "fluid_v_min_ms": 0.5,
+  "fluid_v_max_ms": 2.0,
+  "face_v_max_ms": 2.5,
+  "n_rows": [2, 3, 4, 5, 6],
+  "n_tubes_row": [16, 20, 24],
+  "fin_pitch_mm": [1.8, 2.1, 2.5],
+  "length_min_mm": 500.0,
+  "length_max_mm": 3000.0,
+  "length_step_mm": 50.0,
+  "counterflow": true,
+  "equal_circuits": true,
+  "same_side": true
+}

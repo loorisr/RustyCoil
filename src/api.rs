@@ -2,6 +2,7 @@
 
 use crate::geom::{self, Coil, Geometry};
 use crate::rating::{self, Request};
+use crate::sizing::{self, SizeRequest};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -43,6 +44,12 @@ pub fn regular_circuits(request: &str) -> Result<String, String> {
 pub fn simulate(request: &str) -> Result<String, String> {
     let r: Request = parse(request, "request")?;
     serde_json::to_string(&rating::run(&r)?).map_err(|e| e.to_string())
+}
+
+/// Searches the coils that reach a capacity within given limits.
+pub fn size(request: &str) -> Result<String, String> {
+    let r: SizeRequest = parse(request, "request")?;
+    serde_json::to_string(&sizing::size(&r)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
