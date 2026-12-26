@@ -116,3 +116,8 @@ They cover the energy and water balances, the analytical counterflow solution,
 the convergence with the number of segments, the dry and wet regimes, the fluid
 pressure drop against a hand calculation, the four modes, and 300 pseudo-random
 coils and operating points.
+
+## License
+
+RustyCoil is licensed under the GNU Affero General Public License v3.0 or later
+(see `LICENSE`).
